@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: shipments-export
+  namespace: shipments
+spec:
+  # Каждый день в 20:00 по Москве
+  schedule: "0 20 * * *"
+  timeZone: "Europe/Moscow"
+  # Новый запуск не начинается, пока не закончился предыдущий
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # Число повторов при ошибке
+      backoffLimit: 3
+      template:
+        metadata:
+          labels:
+            app: shipments-export
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: export
+              image: shipments-export:1.0
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: DB_HOST
+                  value: postgres
+                - name: EXPORT_DIR
+                  value: /data/exports
+              envFrom:
+                - secretRef:
+                    name: shipments-db
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              volumeMounts:
+                - name: exports
+                  mountPath: /data
+          volumes:
+            - name: exports
+              persistentVolumeClaim:
+                claimName: shipments-exports

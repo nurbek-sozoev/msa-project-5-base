@@ -1,0 +1,81 @@
+# Тестовая БД перевозок: 90 000 перевозок за последние 3 дня.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: shipments
+data:
+  init.sql: |
+    CREATE TABLE shipments (
+        id          BIGINT PRIMARY KEY,
+        client_id   INT         NOT NULL,
+        driver_id   INT         NOT NULL,
+        vehicle_id  INT         NOT NULL,
+        origin      TEXT        NOT NULL,
+        destination TEXT        NOT NULL,
+        status      TEXT        NOT NULL,
+        weight_kg   NUMERIC(8,1) NOT NULL,
+        created_at  TIMESTAMP   NOT NULL
+    );
+
+    INSERT INTO shipments
+    SELECT g,
+           1 + g % 10000,
+           1 + g % 1000,
+           1 + g % 500,
+           (ARRAY['Москва', 'Казань', 'Екатеринбург', 'Новосибирск'])[1 + g % 4],
+           (ARRAY['Самара', 'Пермь', 'Омск', 'Тюмень'])[1 + g % 4],
+           (ARRAY['CREATED', 'IN_TRANSIT', 'DELIVERED'])[1 + g % 3],
+           round((100 + random() * 19900)::NUMERIC, 1),
+           current_date - (g % 3) + random() * INTERVAL '1 day'
+    FROM generate_series(1, 90000) AS g;
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: shipments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom: { secretKeyRef: { name: shipments-db, key: DB_NAME } }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: shipments-db, key: DB_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: shipments-db, key: DB_PASSWORD } }
+          volumeMounts:
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "shipments"]
+            periodSeconds: 5
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: shipments
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
