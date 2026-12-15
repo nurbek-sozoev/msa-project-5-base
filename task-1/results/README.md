@@ -134,9 +134,9 @@ Retry. `read_orders` упал на попытке 1 и выполнился на
 
 Подключение `smtp_default` к SMTP-серверу Mailpit в Admin-ке.
 
-![Список подключений](screenshots/16-smtp-connection-list.png)
-![Подключение smtp_default](screenshots/17-smtp-connection-edit.png)
+![Список подключений](screenshots/11-smtp-connection-list.png)
+![Подключение smtp_default](screenshots/12-smtp-connection-edit.png)
 
 Письма в Mailpit.
 
-![Входящие](screenshots/12-mailpit-inbox.png)
+![Входящие](screenshots/10-mailpit-inbox.png)
