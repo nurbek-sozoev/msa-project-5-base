@@ -1,0 +1,11 @@
+# Том для CSV-файлов выгрузки
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shipments-exports
+  namespace: shipments
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
